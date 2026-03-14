@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dev Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Berkeley+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0b;
+      --surface: #111114;
+      --border: #222228;
+      --border-bright: #333340;
+      --text: #e8e8f0;
+      --text-dim: #666680;
+      --text-muted: #333345;
+      --accent: #7c6aff;
+      --accent-glow: rgba(124, 106, 255, 0.15);
+      --accent-dim: #4a3fa0;
+      --green: #3ddc84;
+      --green-dim: rgba(61, 220, 132, 0.12);
+      --amber: #ffb84d;
+      --amber-dim: rgba(255, 184, 77, 0.12);
+      --red: #ff5f6d;
+      --red-dim: rgba(255, 95, 109, 0.1);
+      --mono: 'Berkeley Mono', 'Courier New', monospace;
+      --sans: 'DM Sans', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      grid-template-columns: 280px 1fr;
+      grid-template-areas:
+        "header header"
+        "sidebar main"
+        "sidebar input";
+      overflow: hidden;
+    }
+
+    /* HEADER */
+    header {
+      grid-area: header;
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+    }
+
+    .logo {
+      width: 32px; height: 32px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+
+    header h1 {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--text);
+    }
+
+    header .tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 8px;
+      background: var(--accent-glow);
+      border: 1px solid var(--accent-dim);
+      border-radius: 20px;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+    }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      margin-left: auto;
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 2s infinite;
+    }
+    .status-dot.running { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .status-dot.idle { background: var(--text-muted); box-shadow: none; animation: none; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* SIDEBAR */
+    aside {
+      grid-area: sidebar;
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      overflow-y: auto;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sidebar-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+      padding: 0 8px 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
+
+    .task-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s;
+    }
+    .task-item:hover { background: rgba(255,255,255,0.04); border-color: var(--border); }
+    .task-item.active { background: var(--accent-glow); border-color: var(--accent-dim); }
+
+    .task-item .task-name {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .task-item .task-meta {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-top: 3px;
+    }
+
+    .no-tasks {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 12px 8px;
+      text-align: center;
+    }
+
+    /* MAIN */
+    main {
+      grid-area: main;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .welcome {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 16px;
+      text-align: center;
+      padding: 40px;
+    }
+
+    .welcome-icon {
+      font-size: 48px;
+      filter: grayscale(0.3);
+    }
+
+    .welcome h2 {
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .welcome p {
+      font-size: 13px;
+      color: var(--text-dim);
+      max-width: 360px;
+      line-height: 1.6;
+    }
+
+    .example-tasks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    .example-chip {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 6px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border-bright);
+      border-radius: 20px;
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .example-chip:hover {
+      border-color: var(--accent-dim);
+      color: var(--accent);
+      background: var(--accent-glow);
+    }
+
+    /* EVENT CARDS */
+    .event {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      overflow: hidden;
+      animation: slideIn 0.2s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .event-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .event-icon {
+      font-size: 14px;
+      width: 20px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .event-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .event-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 20px;
+      margin-left: auto;
+    }
+
+    .event-chevron {
+      font-size: 10px;
+      color: var(--text-dim);
+      transition: transform 0.2s;
+    }
+    .event.collapsed .event-chevron { transform: rotate(-90deg); }
+
+    .event-body {
+      padding: 0 14px 14px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.7;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--text-dim);
+      border-top: 1px solid var(--border);
+      margin-top: 0;
+    }
+    .event.collapsed .event-body { display: none; }
+
+    /* Thinking */
+    .event.thinking { border-color: var(--border); }
+    .event.thinking .event-label { color: var(--text-dim); }
+    .event.thinking .event-pill { background: rgba(255,255,255,0.05); color: var(--text-dim); }
+
+    /* Tool call */
+    .event.tool-call { border-color: rgba(124,106,255,0.3); }
+    .event.tool-call .event-header { background: var(--accent-glow); }
+    .event.tool-call .event-label { color: var(--accent); }
+    .event.tool-call .event-pill { background: rgba(124,106,255,0.2); color: var(--accent); }
+
+    /* Tool result */
+    .event.tool-result { border-color: rgba(61,220,132,0.2); }
+    .event.tool-result .event-header { background: var(--green-dim); }
+    .event.tool-result .event-label { color: var(--green); }
+    .event.tool-result .event-pill { background: rgba(61,220,132,0.15); color: var(--green); }
+
+    /* Done */
+    .event.done { border-color: rgba(255,184,77,0.3); }
+    .event.done .event-header { background: var(--amber-dim); }
+    .event.done .event-label { color: var(--amber); }
+    .event.done .event-body { color: var(--text); }
+
+    /* INPUT */
+    .input-area {
+      grid-area: input;
+      border-top: 1px solid var(--border);
+      padding: 16px 24px;
+      background: var(--surface);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    textarea {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border-bright);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      padding: 12px 14px;
+      resize: none;
+      outline: none;
+      min-height: 44px;
+      max-height: 140px;
+      line-height: 1.5;
+      transition: border-color 0.15s;
+    }
+    textarea:focus { border-color: var(--accent-dim); }
+    textarea::placeholder { color: var(--text-muted); }
+
+    button#run-btn {
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 12px 20px;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      min-height: 44px;
+    }
+    button#run-btn:hover { background: #9380ff; box-shadow: 0 0 20px var(--accent-glow); }
+    button#run-btn:disabled { background: var(--border-bright); color: var(--text-muted); cursor: not-allowed; box-shadow: none; }
+
+    .input-hint {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 10px; height: 10px;
+      border: 2px solid rgba(255,255,255,0.2);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚡</div>
+  <h1>DEV AGENT</h1>
+  <span class="tag">ReAct Loop</span>
+  <div class="status-dot idle" id="status-dot"></div>
+</header>
+
+<aside>
+  <div class="sidebar-label">TASK HISTORY</div>
+  <div id="task-list"><p class="no-tasks">No tasks yet</p></div>
+</aside>
+
+<main id="event-log">
+  <div class="welcome" id="welcome">
+    <div class="welcome-icon">🤖</div>
+    <h2>Personal Dev Agent</h2>
+    <p>Assign a task and watch the agent plan, use tools, and execute — step by step.</p>
+    <div class="example-tasks">
+      <span class="example-chip" onclick="setTask(this)">List all Python files in current dir</span>
+      <span class="example-chip" onclick="setTask(this)">Create a hello.py with a greeting function</span>
+      <span class="example-chip" onclick="setTask(this)">Search for TODO comments in this project</span>
+      <span class="example-chip" onclick="setTask(this)">Run git status and summarize changes</span>
+    </div>
+  </div>
+</main>
+
+<div class="input-area">
+  <div class="input-row">
+    <textarea id="task-input" placeholder="Describe a dev task… e.g. 'Find all unused imports in src/'" rows="1"></textarea>
+    <button id="run-btn" onclick="runTask()">▶ RUN</button>
+  </div>
+  <div class="input-hint">Shift+Enter for newline · Enter to run</div>
+</div>
+
+<script>
+  const taskInput = document.getElementById('task-input');
+  const runBtn = document.getElementById('run-btn');
+  const eventLog = document.getElementById('event-log');
+  const taskList = document.getElementById('task-list');
+  const statusDot = document.getElementById('status-dot');
+  const welcome = document.getElementById('welcome');
+
+  let tasks = [];
+  let isRunning = false;
+
+  // Auto-resize textarea
+  taskInput.addEventListener('input', () => {
+    taskInput.style.height = 'auto';
+    taskInput.style.height = Math.min(taskInput.scrollHeight, 140) + 'px';
+  });
+
+  taskInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runTask(); }
+  });
+
+  function setTask(el) {
+    taskInput.value = el.textContent;
+    taskInput.focus();
+  }
+
+  function setStatus(state) {
+    statusDot.className = 'status-dot ' + state;
+  }
+
+  function timeNow() {
+    return new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
+  }
+
+  function addToSidebar(task) {
+    if (taskList.querySelector('.no-tasks')) taskList.innerHTML = '';
+    const el = document.createElement('div');
+    el.className = 'task-item active';
+    el.innerHTML = `
+      <div class="task-name">${task}</div>
+      <div class="task-meta">${timeNow()}</div>`;
+    // Deactivate previous
+    taskList.querySelectorAll('.task-item').forEach(t => t.classList.remove('active'));
+    taskList.prepend(el);
+  }
+
+  function createEventCard(type, label, icon, pill, body, collapsed = false) {
+    const card = document.createElement('div');
+    card.className = `event ${type} ${collapsed ? 'collapsed' : ''}`;
+    card.innerHTML = `
+      <div class="event-header" onclick="toggleCard(this.parentElement)">
+        <span class="event-icon">${icon}</span>
+        <span class="event-label">${label}</span>
+        <span class="event-pill">${pill}</span>
+        <span class="event-chevron">▾</span>
+      </div>
+      <div class="event-body">${escHtml(body)}</div>`;
+    return card;
+  }
+
+  function toggleCard(card) {
+    card.classList.toggle('collapsed');
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function handleEvent(ev) {
+    let card;
+    if (ev.type === 'thinking') {
+      card = createEventCard('thinking', 'THINKING', '🧠', `step ${ev.iteration}`, ev.text, true);
+    } else if (ev.type === 'tool_call') {
+      const inputStr = JSON.stringify(ev.input, null, 2);
+      card = createEventCard('tool-call', ev.tool.toUpperCase(), '🔧', `call · step ${ev.iteration}`, inputStr);
+    } else if (ev.type === 'tool_result') {
+      card = createEventCard('tool-result', 'RESULT', '✅', ev.tool, ev.result, true);
+    } else if (ev.type === 'done') {
+      card = createEventCard('done', 'COMPLETE', '🏁', 'done', ev.text);
+    }
+    if (card) {
+      eventLog.appendChild(card);
+      card.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }
+
+  async function runTask() {
+    const task = taskInput.value.trim();
+    if (!task || isRunning) return;
+
+    isRunning = true;
+    runBtn.disabled = true;
+    runBtn.innerHTML = '<span class="spinner"></span>RUNNING';
+    setStatus('running');
+
+    // Clear log
+    if (welcome) welcome.remove();
+    eventLog.innerHTML = '';
+
+    // Add header card
+    const header = document.createElement('div');
+    header.className = 'event done';
+    header.innerHTML = `
+      <div class="event-header">
+        <span class="event-icon">📋</span>
+        <span class="event-label">TASK</span>
+        <span class="event-pill">${timeNow()}</span>
+      </div>
+      <div class="event-body">${escHtml(task)}</div>`;
+    eventLog.appendChild(header);
+
+    addToSidebar(task);
+    taskInput.value = '';
+    taskInput.style.height = 'auto';
+
+    try {
+      const res = await fetch('http://localhost:8000/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task })
+      });
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const ev = JSON.parse(line.slice(6));
+              handleEvent(ev);
+            } catch {}
+          }
+        }
+      }
+    } catch (err) {
+      const errCard = createEventCard('done', 'CONNECTION ERROR', '❌', 'error',
+        `Could not connect to agent server.\n\nMake sure the backend is running:\n  cd backend && python -m uvicorn server:app --reload`);
+      eventLog.appendChild(errCard);
+    }
+
+    isRunning = false;
+    runBtn.disabled = false;
+    runBtn.innerHTML = '▶ RUN';
+    setStatus('idle');
+  }
+</script>
+</body>
+</html>

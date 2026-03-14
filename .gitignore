@@ -1,0 +1,5 @@
+backend/.env
+agent
+backend/__pycache__
+backend/logs
+backend/wandb
